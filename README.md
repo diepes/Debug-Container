@@ -1,6 +1,6 @@
 # Debug-Container
 
-## Version v0.4.11 (2025-12-05)
+## Version v0.5.02 (2026-07-12)
 
 Container based on Debian with debug tools added. (--platform=linux/amd64)
 Its big :( 4.6GB
@@ -48,7 +48,7 @@ Its big :( 4.6GB
 
        1. Run Debug container mounting aws folder
 
-              docker run -v ~/.aws:/root/.aws -v ~/.kube:/root/.kube -it diepes/debug 
+              docker run -v ~/.aws:/root/.aws -v ~/.kube:/root/.kube -it diepes/debug
 
 ## Software in container
 
