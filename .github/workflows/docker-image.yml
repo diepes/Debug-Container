@@ -13,7 +13,7 @@ jobs:
     outputs:
       tools: ${{ steps.list.outputs.tools }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: List add-*.sh tools
       id: list
       run: echo "tools=$(tests/test-add-scripts.sh --list | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
@@ -27,7 +27,7 @@ jobs:
         tool: ${{ fromJson(needs.discover-tools.outputs.tools) }}
     steps:
     - name: Check out code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Shellcheck, build slim image, test add script (${{ matrix.tool }})
       run: tests/ci-local.sh ${{ matrix.tool }}
 
@@ -38,7 +38,7 @@ jobs:
 
     steps:
     - name: Check out code
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7
     #- name: Build the Docker image
     #  run: docker build . --file Dockerfile --tag debug:latest
     - name: Build & push Docker image
