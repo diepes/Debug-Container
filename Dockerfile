@@ -19,24 +19,18 @@ RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
-        openssl pkg-config \
+        openssl \
         jo \
         vim-tiny \
         tcpdump ngrep \
         iproute2 dnsutils iputils-ping telnet \
         procps \
         less \
-        python3 python3-venv python3-dev \
+        python3 python3-venv \
         openssh-server ssh-client \
         pv \
         sudo \
         git unzip \
-        musl-dev musl-tools \
-        libpq-dev \
-        libssl-dev \
-        linux-libc-dev \
-        libkrb5-dev \
-        build-essential krb5-multidev \
     && rm -rf /var/lib/apt/lists/* \
     && echo "# apt done." \
     && echo "#Built @ $(date -Is)" >> /info-built.txt
@@ -75,37 +69,17 @@ ENV UV_PY="${VIRTUAL_ENV}/bin/python"
 ENV UV_NO_CACHE=1
 
 # Install Python packages with uv (no pip needed)
-RUN uv pip install --python "${UV_PY}" pykerberos "pywinrm[kerberos]" pywinrm requests jmespath kubernetes dnspython
+RUN uv pip install --python "${UV_PY}" requests jmespath kubernetes dnspython
+# pykerberos/pywinrm (need compilers and dev libs) are installed by add-ansible-and-modules.sh
 
+# Azure CLI, Ansible, AWS CLI, Terraform, Rust and Node are optional: see src/add-tools/add-*.sh
+# (installed at runtime, or at build time with --build-arg INSTALL_TOOLS="...").
 
-# Verify kerberos import at build time
-RUN "${UV_PY}" -c "import kerberos; import sys; print('pykerberos OK', getattr(kerberos,'__version__', '?'), sys.version)"
-
-# Azure CLI
-RUN DEBIAN_FRONTEND=noninteractive curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \
-    && rm -rf /var/lib/apt/lists/*
-
-# Ansible, plus the Ansible Azure collection (azure.azcollection) used by azure_rm_* modules.
-# The collection's requirements.txt pulls in the Azure Python SDK (azure-mgmt-*), ~700MB.
-# Remove the collection and requirements install below if Ansible is not used against Azure.
-RUN uv pip install --python "${UV_PY}" ansible
-# https://galaxy.ansible.com/ui/repo/published/azure/azcollection/ #3.12.0 error ??
-RUN ansible-galaxy collection install azure.azcollection==3.4.0 --force
-# Azure SDK python deps required by the azure.azcollection modules (largest layer, ~700MB)
-RUN uv pip install --python "${UV_PY}" -r ${HOME}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
-
-# Install AWS cli
-RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip" &&\
-    unzip /tmp/awscliv2.zip -d /tmp &&\
-    /tmp/aws/install &&\
-    rm -rf /tmp/aws*
-
-# Install terraform switcher
+# Install terraform switcher (Terraform itself is installed on demand by add-terraform.sh)
 # https://tfswitch.warrensbox.com/Install/
 # Simplify tfswitch install ADD will extract local binary from tar.gz
 ADD src/terraform_switch/terraform-switcher_v1.10.0_linux_amd64.tar.gz /tmp/tfswitch
-RUN ls -l /tmp/tfswitch && mv /tmp/tfswitch/tfswitch /usr/local/bin/tfswitch && chmod +x /usr/local/bin/tfswitch
-RUN tfswitch --latest
+RUN mv /tmp/tfswitch/tfswitch /usr/local/bin/tfswitch && chmod +x /usr/local/bin/tfswitch && rm -rf /tmp/tfswitch
 
 # Install k8s kubectl
 RUN curl -L "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl && chmod +x /usr/local/bin/kubectl
@@ -129,21 +103,16 @@ RUN set -eux; \
     rm -rf /tmp/helm.tar.gz "/tmp/${target}"; \
     helm version --short
 
-# Install rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+# Rust toolchain is optional (add-rust.sh); make cargo available once installed
+ENV PATH="/root/.cargo/bin:${PATH}"
 # Copy the Rust binary from the build_rust_aztfexport_rename stage
 COPY --from=build_rust_aztfexport_rename /app/target/release/rust_aztfexport_rename /usr/local/bin/rust_aztfexport_rename
 
-# Install nodejs nvm node version manager
+# nvm (node version manager) is copied in, Node itself is installed on demand by add-node.sh
 ENV NODE_VERSION=22
 ENV NVM_DIR="/usr/local/nvm"
-RUN mkdir -p $NVM_DIR
 # NVM tag=v0.40.3 2025-04-24 - commit "977563e97ddc66facf3a8e31c6cff01d236f09bd"
 COPY src/nvm_node_installer/nvm_v0.40.3_20250424.sh $NVM_DIR/nvm.sh
-RUN \. "$NVM_DIR/nvm.sh" \
-    && nvm install "${NODE_VERSION}" \
-    && echo '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"' >> "${HOME}/.bashrc" \
-    && echo '[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"' >> "${HOME}/.bashrc"
 
 ARG ROOT_PASS="ilovelinux"
 # Note: generate encrypted password with $(openssl passwd -6 tm-admin-example)
@@ -156,6 +125,11 @@ RUN echo 'root:$(openssl passwd -6 $ROOT_PASS)' | chpasswd --encrypted root \
 COPY src/sudoers-debug.txt /etc/sudoers.d/sudoers-debug
 COPY src/entrypoint/entrypoint* /
 COPY src/motd /etc/motd
+COPY src/add-tools/*.sh /usr/local/bin/
+# Optional build-time install of tools, space separated: ansible-and-modules azure-cli aws-cli node terraform rust
+# e.g. docker build --build-arg INSTALL_TOOLS="ansible-and-modules azure-cli aws-cli node terraform rust" .
+ARG INSTALL_TOOLS=""
+RUN set -eux; for tool in ${INSTALL_TOOLS}; do "/usr/local/bin/add-${tool}.sh"; done
 RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && cat /etc/issue && cat /etc/motd' >> /etc/bash.bashrc
 WORKDIR "/root"
 

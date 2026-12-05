@@ -1,17 +1,28 @@
 # Debug-Container
 
-## Version v0.5.02 (2026-07-12)
+## Version v0.6.01 (2026-12-06)
 
 Container based on Debian with debug tools added. (--platform=linux/amd64)
-Its big :( 4.6GB
+The base image is slim; large tools are installed on demand with `add-*.sh` scripts (see below).
 
-- aws-cli
-- az azure cli (Using uv pip)
-- rust + cargo
-- nodejs(v22) nvm
-- ansible (Using uv pip)
-- terraform -> [tfswitch + aztfexport(2025-03-25 v0.17.1) + shell scripts]
+- python (uv venv), nvm, kubectl, helm, git
+- tfswitch + aztfexport(2025-03-25 v0.17.1) + shell scripts
 - network tools: ssh, tcpdump, ngrep, dnsutils(dig), etc.
+
+### Optional tools (install at runtime, needs root/sudo and network)
+
+- `add-azure-cli.sh` az azure cli
+- `add-aws-cli.sh` aws cli v2
+- `add-ansible-and-modules.sh` ansible + azure.azcollection (+ Azure SDK, ~700MB) + pykerberos/pywinrm and their build deps
+- `add-terraform.sh [version]` terraform via tfswitch (default latest)
+- `add-rust.sh` rust toolchain (minimal profile) + build deps
+- `add-node.sh` nodejs v22 via nvm
+- `add-all-tools.sh` all of the above
+
+Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build time:
+
+    docker build . -t debug-full \
+        --build-arg INSTALL_TOOLS="ansible-and-modules azure-cli aws-cli node terraform rust"
 
 ## Usage example: To attach the container to running k8s pod to debug
 
@@ -52,15 +63,8 @@ Its big :( 4.6GB
 
 ## Software in container
 
-- ansible
-- aws cli
-- azure cli
-- git
-- helm
-- rust
-- ssh
-- nvm (nodejs)
-- terraform (tfswitch + aztfexport)
+- git, helm, kubectl, ssh, nvm, tfswitch + aztfexport
+- optional (add-*.sh): ansible, aws cli, azure cli, node, rust, terraform
 
 # Local test
 
@@ -75,3 +79,16 @@ Its big :( 4.6GB
 - 2nd exec into container
 
       docker exec -it debug-local -- bash
+
+# Test the add-*.sh scripts
+
+    docker build . -t debug:slim
+    tests/test-add-scripts.sh debug:slim                # all add-*.sh tools (auto-discovered)
+    tests/test-add-scripts.sh debug:slim aws-cli rust   # selected tools
+
+Run the full CI checks locally before committing (shellcheck, build, tests):
+
+    tests/ci-local.sh              # all tools
+    tests/ci-local.sh aws-cli      # one tool
+
+CI discovers the tools with `tests/test-add-scripts.sh --list`, then runs the script per tool (matrix) plus shellcheck, see `.github/workflows/docker-image.yml`.

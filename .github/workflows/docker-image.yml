@@ -8,7 +8,31 @@ on:
 
 jobs:
 
+  discover-tools:
+    runs-on: ubuntu-latest
+    outputs:
+      tools: ${{ steps.list.outputs.tools }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: List add-*.sh tools
+      id: list
+      run: echo "tools=$(tests/test-add-scripts.sh --list | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  test-add-scripts:
+    needs: discover-tools
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ${{ fromJson(needs.discover-tools.outputs.tools) }}
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v4
+    - name: Shellcheck, build slim image, test add script (${{ matrix.tool }})
+      run: tests/ci-local.sh ${{ matrix.tool }}
+
   build:
+    needs: test-add-scripts
 
     runs-on: ubuntu-latest
 
