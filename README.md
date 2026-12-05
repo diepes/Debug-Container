@@ -1,6 +1,11 @@
 # Debug-Container
 
-## Version v0.6.01 (2026-12-06)
+[![Docker Image CI](https://github.com/diepes/Debug-Container/actions/workflows/docker-image.yml/badge.svg?branch=main&event=push)](https://github.com/diepes/Debug-Container/actions/workflows/docker-image.yml)
+![Docker Pulls](https://img.shields.io/docker/pulls/diepes/debug)
+![Image Size](https://img.shields.io/docker/image-size/diepes/debug/latest)
+![Last Push](https://img.shields.io/docker/v/diepes/debug?sort=date)
+
+## Version v0.6.02 (2026-12-06)
 
 Container based on Debian with debug tools added. (--platform=linux/amd64)
 The base image is slim; large tools are installed on demand with `add-*.sh` scripts (see below).
