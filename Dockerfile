@@ -16,7 +16,8 @@ RUN cargo build --release
 FROM --platform=${PLATFORM} docker.io/debian:trixie-slim
 
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
         curl \
         openssl pkg-config \
         jo \
@@ -41,7 +42,8 @@ RUN apt-get update \
     && echo "#Built @ $(date -Is)" >> /info-built.txt
 
 # Pin uv and hardcode archive checksums (from the GitHub release assets) 2025-08
-ARG UV_VERSION=0.9.15 # 2025-12-02
+# UV_VERSION 0.9.15 released 2025-12-02 (inline comments are not valid after ARG values)
+ARG UV_VERSION=0.9.15
 ARG UV_SHA256_X64="2053df0089327569cddd6afea920c2285b482d9b123f5db9f658273e96ab792c"
 ARG UV_SHA256_AARCH64="d89430e201f629b203975c605cd6bfe85afc2bc0781d95838e2b5177a03b1545"
 
@@ -69,24 +71,27 @@ RUN mkdir -p ${VIRTUAL_ENV}
 RUN uv venv ${VIRTUAL_ENV}
 ENV PATH="${VIRTUAL_ENV}/bin:$PATH"
 ENV UV_PY="${VIRTUAL_ENV}/bin/python"
+# Don't keep the uv download cache in image layers
+ENV UV_NO_CACHE=1
 
 # Install Python packages with uv (no pip needed)
-RUN uv pip install --python "${UV_PY}" pykerberos
-RUN uv pip install --python "${UV_PY}" "pywinrm[kerberos]" pywinrm requests
-RUN uv pip install --python "${UV_PY}" jmespath
-RUN uv pip install --python "${UV_PY}" kubernetes dnspython
+RUN uv pip install --python "${UV_PY}" pykerberos "pywinrm[kerberos]" pywinrm requests jmespath kubernetes dnspython
 
 
 # Verify kerberos import at build time
 RUN "${UV_PY}" -c "import kerberos; import sys; print('pykerberos OK', getattr(kerberos,'__version__', '?'), sys.version)"
 
 # Azure CLI
-RUN DEBIAN_FRONTEND=noninteractive curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash
+RUN DEBIAN_FRONTEND=noninteractive curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \
+    && rm -rf /var/lib/apt/lists/*
 
-# Ansible and Azure collection deps
+# Ansible, plus the Ansible Azure collection (azure.azcollection) used by azure_rm_* modules.
+# The collection's requirements.txt pulls in the Azure Python SDK (azure-mgmt-*), ~700MB.
+# Remove the collection and requirements install below if Ansible is not used against Azure.
 RUN uv pip install --python "${UV_PY}" ansible
 # https://galaxy.ansible.com/ui/repo/published/azure/azcollection/ #3.12.0 error ??
 RUN ansible-galaxy collection install azure.azcollection==3.4.0 --force
+# Azure SDK python deps required by the azure.azcollection modules (largest layer, ~700MB)
 RUN uv pip install --python "${UV_PY}" -r ${HOME}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
 
 # Install AWS cli
@@ -125,7 +130,7 @@ RUN set -eux; \
     helm version --short
 
 # Install rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 # Copy the Rust binary from the build_rust_aztfexport_rename stage
 COPY --from=build_rust_aztfexport_rename /app/target/release/rust_aztfexport_rename /usr/local/bin/rust_aztfexport_rename
 
@@ -148,9 +153,9 @@ RUN echo 'root:$(openssl passwd -6 $ROOT_PASS)' | chpasswd --encrypted root \
     && useradd --system --create-home --no-log-init --gid root --groups sudo  --uid 999 --password '$(openssl passwd -6 $ROOT_PASS)' user999
     # Add default user, to allow sudo if debug container attached to running k8s pod
 
-COPY sudoers-debug /etc/sudoers.d/
-COPY entrypoint* /
-COPY motd /etc/motd
+COPY src/sudoers-debug.txt /etc/sudoers.d/sudoers-debug
+COPY src/entrypoint/entrypoint* /
+COPY src/motd /etc/motd
 RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && cat /etc/issue && cat /etc/motd' >> /etc/bash.bashrc
 WORKDIR "/root"
 
