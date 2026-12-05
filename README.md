@@ -29,6 +29,16 @@ Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build t
     docker build . -t debug-full \
         --build-arg INSTALL_TOOLS="ansible-and-modules azure-cli aws-cli node terraform rust"
 
+Image size (`docker history`, uncompressed):
+
+| Image | Size |
+|---|---|
+| Original (everything baked in) | 6.28 GB |
+| Slim base (this version) | ~0.8 GB |
+| Slim + all optional tools (`add-all-tools.sh`) | ~4.9 GB |
+
+Only install the tools you need, the biggest are the azure collection (~700MB), azure cli (~700MB) and rust.
+
 ## Usage example: To attach the container to running k8s pod to debug
 
 - Requires k8s >= 1.25 (Aug 2022, ephemeral containers GA; beta and on by default since 1.23, Dec 2021)
