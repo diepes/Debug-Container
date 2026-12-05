@@ -5,8 +5,8 @@
 Container based on Debian with debug tools added. (--platform=linux/amd64)
 The base image is slim; large tools are installed on demand with `add-*.sh` scripts (see below).
 
-- python (uv venv), nvm, kubectl, helm, git
-- tfswitch + aztfexport(2025-03-25 v0.17.1) + shell scripts
+- python (uv venv), nvm (node is optional), kubectl, helm, git
+- tfswitch + rust_aztfexport_rename + shell scripts (`src/aztfexport/`)
 - network tools: ssh, tcpdump, ngrep, dnsutils(dig), etc.
 
 ### Optional tools (install at runtime, needs root/sudo and network)
@@ -26,24 +26,36 @@ Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build t
 
 ## Usage example: To attach the container to running k8s pod to debug
 
-- Requires k8s > 2.24 (2021)
+- Requires k8s >= 1.25 (Aug 2022, ephemeral containers GA; beta and on by default since 1.23, Dec 2021)
 
  1. Get the name of the pod and the container in the pod to attach to
  2. export POD_NAME="debug"
  3. export POD_NS="vigor"
- 4. Create NS if it does not exist. kubectl create namespace ${NS}
+ 4. Create NS if it does not exist. kubectl create namespace ${POD_NS}
  5. Run container in k8s
     1. run full debug container:
-     ```kubectl run  -n ${POD_NS} ${POD_NAME} -it --rm --restart=Never --image=docker.io/diepes/debug:latest -- bash```
-    1. attache debug container to existing container e.g. ingress
-    ```kubectl debug -n ${POD_NS} ${POD_NAME} -it --rm --image=docker.io/diepes/debug:latest [ --target <ContainerNameInPod> ] -- sh```
-    ```` kubectl debug -n tm-infra -it tm-infra-shared-ingress-nginx-controller-797ccc698d-4hmgb --image=debian:stable --target=controller -- bash```
+       ```
+       kubectl run  -n ${POD_NS} ${POD_NAME} -it --rm --restart=Never --image=docker.io/diepes/debug:latest -- bash
+       ```
+    1. attach debug container to existing container e.g. ingress
+       ```sh
+       kubectl debug -n ${POD_NS} ${POD_NAME} -it --rm --image=docker.io/diepes/debug:latest [ --target <ContainerNameInPod> ] -- sh
+       ```
+      * eg
+          ```sh
+          kubectl debug -n my-namespace -it shared-ingress-nginx-controller-4hmgb --image=docker.io/diepes/debug:latest --target=controller -- bash
+          ```
     1. run local debug container
-    ```docker run --rm -it docker.io/diepes/debug:latest bash```
-    1. run aws container
-    ```docker run --rm -it amazon/aws-cli --version```
+       ```sh
+       docker run --rm -it docker.io/diepes/debug:latest bash
+       ```
+    1. add the aws cli inside a running debug container (needs root/sudo and network)
+       ```sh
+       add-aws-cli.sh
+       aws --version
+       ```
     1. run debug container with ssh login
-       - add --env root_password="xyzzz" --entrypoint="/entrypoint-sshd.sh"
+       - add `--env root_password="xyzzz" --entrypoint="/entrypoint-sshd.sh"`
     1. Use container for aztfexport to create terraform config
 
            export AZTFEXPORT_SUBSCRIPTION_ID="<< SUB >>"
@@ -63,7 +75,7 @@ Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build t
 
 ## Software in container
 
-- git, helm, kubectl, ssh, nvm, tfswitch + aztfexport
+- git, helm, kubectl, ssh, nvm, tfswitch, rust_aztfexport_rename
 - optional (add-*.sh): ansible, aws cli, azure cli, node, rust, terraform
 
 # Local test
@@ -74,11 +86,11 @@ Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build t
 
 - run
 
-      docker run -it --rm --platform=linux/amd64 debug-local
+      docker run -it --rm --platform=linux/amd64 --name debug-local debug-local
 
 - 2nd exec into container
 
-      docker exec -it debug-local -- bash
+      docker exec -it <container-name-or-id> bash
 
 # Test the add-*.sh scripts
 
