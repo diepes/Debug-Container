@@ -18,9 +18,15 @@ jobs:
     - name: Check out code
       uses: actions/checkout@v7
 
-    # Builds the image once, then tests every add-*.sh tool in fresh containers from that image
-    - name: Shellcheck, build image, test add-*.sh scripts
-      run: IMAGE=${{ env.IMAGE }}:ci tests/ci-local.sh
+    - name: Shellcheck
+      run: tests/ci-local.sh lint
+
+    - name: Build image (once)
+      run: IMAGE=${{ env.IMAGE }}:ci tests/ci-local.sh build
+
+    # Every add-*.sh tool is tested in a fresh container from the image built above
+    - name: Test add-*.sh scripts
+      run: IMAGE=${{ env.IMAGE }}:ci tests/ci-local.sh test
 
     # Only reached when the tests passed: re-tag the already built image, no rebuild
     - name: Log in to Docker Hub

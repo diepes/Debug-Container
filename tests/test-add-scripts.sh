@@ -72,8 +72,10 @@ failed=()
 i=0
 for tool in "${tools[@]}"; do
     if wait "${pids[$i]}"; then status=PASS; else status=FAIL; failed+=("$tool"); fi
-    echo "=== add-${tool}.sh"
+    # Collapsible group per tool in the GitHub Actions log
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::${status} add-${tool}.sh"; else echo "=== add-${tool}.sh"; fi
     cat "${outdir}/${tool}.log"
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::endgroup::"
     echo "${status} ${tool}"
     i=$((i + 1))
 done

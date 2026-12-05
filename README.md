@@ -89,6 +89,6 @@ Scripts live in `src/add-tools/`, are idempotent, and can be baked in at build t
 Run the full CI checks locally before committing (shellcheck, build, tests):
 
     tests/ci-local.sh              # all tools
-    tests/ci-local.sh aws-cli      # one tool
+    tests/ci-local.sh test aws-cli # one stage (lint|build|test), here one tool
 
 CI runs this same script once (one image build, every tool tested from it) and pushes the tested image only if it passes, see `.github/workflows/docker-image.yml`.
