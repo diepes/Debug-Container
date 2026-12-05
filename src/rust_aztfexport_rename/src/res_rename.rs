@@ -167,7 +167,7 @@ pub fn delete_unwanted(resources: &mut ResourceMapping) {
     }
     // Remove the collected resources
     for key in keys_to_remove {
-        resources.remove(&key);
+        resources.swap_remove(&key);
     }
 }
 

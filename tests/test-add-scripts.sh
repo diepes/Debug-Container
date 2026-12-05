@@ -48,7 +48,7 @@ for tool in "${tools[@]}"; do
     echo "=== add-${tool}.sh"
     verify="$(verify_cmd "$tool")"
     # Run install twice: the second run must succeed quickly (idempotent)
-    if docker run --rm "$image" bash -lc "add-${tool}.sh && add-${tool}.sh && ${verify}"; then
+    if docker run --rm "$image" bash -c "add-${tool}.sh && add-${tool}.sh && ${verify}"; then
         echo "PASS ${tool}"
     else
         echo "FAIL ${tool}"

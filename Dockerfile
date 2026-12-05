@@ -36,10 +36,10 @@ RUN apt-get update \
     && echo "#Built @ $(date -Is)" >> /info-built.txt
 
 # Pin uv and hardcode archive checksums (from the GitHub release assets) 2025-08
-# UV_VERSION 0.9.15 released 2025-12-02 (inline comments are not valid after ARG values)
-ARG UV_VERSION=0.9.15
-ARG UV_SHA256_X64="2053df0089327569cddd6afea920c2285b482d9b123f5db9f658273e96ab792c"
-ARG UV_SHA256_AARCH64="d89430e201f629b203975c605cd6bfe85afc2bc0781d95838e2b5177a03b1545"
+# UV_VERSION 0.13.13 released 2026-12-04 (inline comments are not valid after ARG values)
+ARG UV_VERSION=0.13.13
+ARG UV_SHA256_X64="f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+ARG UV_SHA256_AARCH64="0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e"
 
 RUN set -eux; \
     arch="$(uname -m)"; \
@@ -78,16 +78,16 @@ RUN uv pip install --python "${UV_PY}" requests jmespath kubernetes dnspython
 # Install terraform switcher (Terraform itself is installed on demand by add-terraform.sh)
 # https://tfswitch.warrensbox.com/Install/
 # Simplify tfswitch install ADD will extract local binary from tar.gz
-ADD src/terraform_switch/terraform-switcher_v1.10.0_linux_amd64.tar.gz /tmp/tfswitch
+ADD src/terraform_switch/terraform-switcher_v1.20.0_linux_amd64.tar.gz /tmp/tfswitch
 RUN mv /tmp/tfswitch/tfswitch /usr/local/bin/tfswitch && chmod +x /usr/local/bin/tfswitch && rm -rf /tmp/tfswitch
 
 # Install k8s kubectl
 RUN curl -L "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl && chmod +x /usr/local/bin/kubectl
 
 # Install helm
-ARG HELM_VERSION=v3.21.3
-ARG HELM_SHA256_X64="15e041a93a590dce8100f39385cd98c84a765c9e36aeeb9e2dc6ff9e4769e2e0"
-ARG HELM_SHA256_AARCH64="67f58155079ff9ffab98ba5c88daff0ed9b542f3a4732f5dd426dde7dd0f5244"
+ARG HELM_VERSION=v4.3.2
+ARG HELM_SHA256_X64="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
+ARG HELM_SHA256_AARCH64="df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0"
 RUN set -eux; \
     arch="$(uname -m)"; \
     case "$arch" in \
@@ -111,8 +111,8 @@ COPY --from=build_rust_aztfexport_rename /app/target/release/rust_aztfexport_ren
 # nvm (node version manager) is copied in, Node itself is installed on demand by add-node.sh
 ENV NODE_VERSION=22
 ENV NVM_DIR="/usr/local/nvm"
-# NVM tag=v0.40.3 2025-04-24 - commit "977563e97ddc66facf3a8e31c6cff01d236f09bd"
-COPY src/nvm_node_installer/nvm_v0.40.3_20250424.sh $NVM_DIR/nvm.sh
+# NVM tag=v0.41.0 2026-11-04 - commit "4e8758a801eea9479b32a904f31093e410ddaba4"
+COPY src/nvm_node_installer/nvm_v0.41.0_20261104.sh $NVM_DIR/nvm.sh
 
 ARG ROOT_PASS="ilovelinux"
 # Note: generate encrypted password with $(openssl passwd -6 tm-admin-example)

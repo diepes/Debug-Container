@@ -19,7 +19,7 @@ echo "=== docker build ${IMAGE}"
 docker build . --file Dockerfile --tag "${IMAGE}"
 
 echo "=== test add-*.sh scripts"
-tests/test-add-scripts.sh "${IMAGE}" "$@"
+bash tests/test-add-scripts.sh "${IMAGE}" "$@"
 
 echo "=== image size"
 docker images "${IMAGE}" --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}'

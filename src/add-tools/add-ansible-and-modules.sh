@@ -7,7 +7,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VIRTUAL_ENV="${VIRTUAL_ENV:-/opt/venv}"
 UV_PY="${UV_PY:-${VIRTUAL_ENV}/bin/python}"
-AZCOLLECTION_VERSION="${AZCOLLECTION_VERSION:-3.4.0}" # 3.12.0 had errors
+AZCOLLECTION_VERSION="${AZCOLLECTION_VERSION:-4.3.0}" # 3.12.0 had errors, check 4.x installs cleanly
 export UV_NO_CACHE=1
 
 # Compilers and dev libs needed to build pykerberos
