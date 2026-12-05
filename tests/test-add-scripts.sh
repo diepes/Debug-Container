@@ -43,17 +43,39 @@ verify_cmd() {
     esac
 }
 
-failed=()
-for tool in "${tools[@]}"; do
-    echo "=== add-${tool}.sh"
-    verify="$(verify_cmd "$tool")"
+# Run one tool test, output goes to stdout (buffered per tool by the caller)
+run_tool() {
+    local tool="$1" verify
+    verify="$(verify_cmd "$tool")" || return 1
     # Run install twice: the second run must succeed quickly (idempotent)
-    if docker run --rm "$image" bash -c "add-${tool}.sh && add-${tool}.sh && ${verify}"; then
-        echo "PASS ${tool}"
-    else
-        echo "FAIL ${tool}"
-        failed+=("$tool")
+    docker run --rm "$image" bash -c "add-${tool}.sh && add-${tool}.sh && ${verify}"
+}
+
+# Tools run in parallel (each in its own container), JOBS=<n> limits concurrency (default: all)
+JOBS="${JOBS:-0}"
+outdir="$(mktemp -d)"
+trap 'rm -rf "$outdir"' EXIT
+
+pids=()
+i=0
+for tool in "${tools[@]}"; do
+    if [ "$JOBS" -gt 0 ] && [ "$i" -ge "$JOBS" ]; then
+        wait "${pids[$((i - JOBS))]}" || true
     fi
+    ( run_tool "$tool" > "${outdir}/${tool}.log" 2>&1 ) &
+    pids+=("$!")
+    i=$((i + 1))
+done
+
+# Collect in order, print each tool's log as one block so output is not interleaved
+failed=()
+i=0
+for tool in "${tools[@]}"; do
+    if wait "${pids[$i]}"; then status=PASS; else status=FAIL; failed+=("$tool"); fi
+    echo "=== add-${tool}.sh"
+    cat "${outdir}/${tool}.log"
+    echo "${status} ${tool}"
+    i=$((i + 1))
 done
 
 if [ "${#failed[@]}" -gt 0 ]; then

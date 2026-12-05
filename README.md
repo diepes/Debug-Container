@@ -91,4 +91,4 @@ Run the full CI checks locally before committing (shellcheck, build, tests):
     tests/ci-local.sh              # all tools
     tests/ci-local.sh aws-cli      # one tool
 
-CI discovers the tools with `tests/test-add-scripts.sh --list`, then runs the script per tool (matrix) plus shellcheck, see `.github/workflows/docker-image.yml`.
+CI runs this same script once (one image build, every tool tested from it) and pushes the tested image only if it passes, see `.github/workflows/docker-image.yml`.
