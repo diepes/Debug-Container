@@ -1,4 +1,5 @@
 # Debug-Container
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/diepes/debug-container?utm_source=readme&utm_medium=badge)
 
 [![Docker Image CI](https://github.com/diepes/Debug-Container/actions/workflows/docker-image.yml/badge.svg?branch=main&event=push)](https://github.com/diepes/Debug-Container/actions/workflows/docker-image.yml)
 ![Docker Pulls](https://img.shields.io/docker/pulls/diepes/debug)
