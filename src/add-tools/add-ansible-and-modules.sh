@@ -17,7 +17,15 @@ uv pip install --python "${UV_PY}" ansible pykerberos "pywinrm[kerberos]" pywinr
 "${UV_PY}" -c "import kerberos; import sys; print('pykerberos OK', getattr(kerberos,'__version__', '?'), sys.version)"
 
 if [ "${ANSIBLE_AZURE_COLLECTION:-1}" = "1" ]; then
-    "${VIRTUAL_ENV}/bin/ansible-galaxy" collection install "azure.azcollection==${AZCOLLECTION_VERSION}" --force
+    # galaxy.ansible.com intermittently returns 503; retry with backoff
+    for attempt in 1 2 3 4 5; do
+        if "${VIRTUAL_ENV}/bin/ansible-galaxy" collection install "azure.azcollection==${AZCOLLECTION_VERSION}" --force; then
+            break
+        fi
+        [ "${attempt}" -eq 5 ] && { echo "ansible-galaxy failed after ${attempt} attempts" >&2; exit 1; }
+        echo "ansible-galaxy attempt ${attempt} failed; retrying in $((attempt * 15))s" >&2
+        sleep $((attempt * 15))
+    done
     req="${HOME}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt"
     uv pip install --python "${UV_PY}" -r "${req}"
 fi
