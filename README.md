@@ -63,6 +63,7 @@ Only install the tools you need, the biggest are the azure collection (~700MB), 
           ```
     1. run local debug container
        ```sh
+       docker pull --platform linux/amd64 docker.io/diepes/debug:latest
        docker run --rm -it docker.io/diepes/debug:latest bash
        ```
     1. add the aws cli inside a running debug container (needs root/sudo and network)
